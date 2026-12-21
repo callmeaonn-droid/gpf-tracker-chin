@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GPF Portfolio Tracker - คุณชินโชติ</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Noto Sans Thai', sans-serif; background-color: #f1f5f9; }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+
+  <!-- Header -->
+  <header class="bg-slate-900 text-white shadow-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-emerald-500 flex items-center justify-center font-bold text-lg shadow">
+          📈
+        </div>
+        <div>
+          <h1 class="text-lg font-bold leading-tight">GPF Portfolio Tracker</h1>
+          <p class="text-xs text-slate-300">
+            พอร์ตลงทุน กบข. คุณชินโชติ — อัปเดตล่าสุด <span id="headerDate" class="text-emerald-400 font-semibold">17 ธ.ค. 2569</span>
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap">
+        <button onclick="openSyncModal()" class="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sm font-medium flex items-center gap-2 transition">
+          <span id="syncDot" class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+          ตั้งค่า Sync ชีต
+        </button>
+        <button onclick="pullFromSheet()" class="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-sm font-semibold transition">
+          ดึงข้อมูลล่าสุด
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+    <!-- 5 KPI Cards -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200">
+        <div class="text-xs text-slate-500 font-medium mb-1">มูลค่าพอร์ตปัจจุบัน</div>
+        <div id="kpiBalance" class="text-2xl font-bold text-slate-900">1,041,096.86</div>
+        <div class="text-xs text-slate-400 mt-1">บาท (ณ <span id="kpiDate">17 ธ.ค. 2569</span>)</div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200">
+        <div class="text-xs text-slate-500 font-medium mb-1">เปลี่ยนจากวันก่อนหน้า</div>
+        <div id="kpiDiff" class="text-2xl font-bold text-emerald-600">+52.73</div>
+        <div class="text-xs text-slate-400 mt-1">บาท (NAV <span id="kpiNav">21.7234</span>)</div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200">
+        <div class="text-xs text-slate-500 font-medium mb-1">จำนวนหน่วยลงทุน</div>
+        <div id="kpiUnits" class="text-2xl font-bold text-slate-900">47,925.1340</div>
+        <div class="text-xs text-slate-400 mt-1">หน่วย</div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200">
+        <div class="text-xs text-slate-500 font-medium mb-1">แผนการลงทุนปัจจุบัน</div>
+        <div id="kpiPlan" class="text-sm font-bold text-emerald-700 leading-snug mt-1">แผนเงินฝากและตราสารหนี้ระยะสั้น</div>
+        <div class="text-xs text-slate-400 mt-1">สัดส่วน <span id="kpiNote">100%</span></div>
+      </div>
+
+      <div class="bg-slate-900 text-white rounded-2xl p-4 shadow-sm">
+        <div class="text-xs text-slate-300 font-medium mb-1">เป้าหมาย 2 ล้านบาท</div>
+        <div id="kpiGoalPct" class="text-2xl font-bold text-emerald-400">52.05%</div>
+        <div class="text-xs text-slate-300 mt-1">เหลืออีก <span id="kpiGoalRemain">958,903</span> บาท</div>
+      </div>
+    </section>
+
+    <!-- Main Grid -->
+    <section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <!-- Quick Entry Form -->
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 lg:col-span-1">
+        <h2 class="text-base font-bold text-slate-900 mb-4 flex items-center gap-2">
+          ✍️ บันทึกข้อมูลรายวัน
+        </h2>
+        <form id="entryForm" onsubmit="saveEntry(event)" class="space-y-3 text-sm">
+          <div>
+            <label class="block text-slate-600 font-medium mb-1">วันที่</label>
+            <input type="date" id="inDate" required class="w-full rounded-lg border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <div>
+            <label class="block text-slate-600 font-medium mb-1">ยอดเงิน กบข. ปัจจุบัน (บาท)</label>
+            <input type="number" step="0.01" id="inBalance" required placeholder="เช่น 1041096.86" class="w-full rounded-lg border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <div>
+            <label class="block text-slate-600 font-medium mb-1">แผนการลงทุน</label>
+            <select id="inPlan" class="w-full rounded-lg border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+              <option value="แผนเงินฝากและตราสารหนี้ระยะสั้น">แผนเงินฝากและตราสารหนี้ระยะสั้น</option>
+              <option value="แผนหุ้นไทย">แผนหุ้นไทย</option>
+              <option value="แผนหุ้นต่างประเทศ">แผนหุ้นต่างประเทศ</option>
+              <option value="แผนทองคำ">แผนทองคำ</option>
+              <option value="แผนผสม">แผนผสม</option>
+            </select>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-slate-600 font-medium mb-1">จำนวนหน่วย</label>
+              <input type="number" step="0.0001" id="inUnits" value="47925.1340" class="w-full rounded-lg border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            </div>
+            <div>
+              <label class="block text-slate-600 font-medium mb-1">NAV ต่อหน่วย</label>
+              <input type="number" step="0.0001" id="inNav" value="21.7234" class="w-full rounded-lg border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-slate-600 font-medium mb-1">สัดส่วน / หมายเหตุ</label>
+            <input type="text" id="inNote" value="100%" class="w-full rounded-lg border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <button type="submit" class="w-full py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold transition shadow-sm">
+            บันทึกและส่งเข้า Google Sheets
+          </button>
+        </form>
+        <div id="statusMsg" class="mt-3 text-xs text-slate-500"></div>
+      </div>
+
+      <!-- Goal Donut & Summary -->
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 lg:col-span-2 flex flex-col justify-between">
+        <div>
+          <h2 class="text-base font-bold text-slate-900 mb-1">ความคืบหน้าเป้าหมายเกษียณ</h2>
+          <p class="text-xs text-slate-500 mb-4">เป้าหมาย 2,000,000 บาท</p>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
+          <div class="max-w-[240px] mx-auto w-full">
+            <canvas id="goalChart"></canvas>
+          </div>
+          <div class="space-y-3 text-sm">
+            <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-100 flex justify-between">
+              <span class="text-slate-600">สะสมแล้ว</span>
+              <span id="boxSaved" class="font-bold text-emerald-700">1,041,096.86 ฿</span>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex justify-between">
+              <span class="text-slate-600">ส่วนที่เหลือ</span>
+              <span id="boxRemain" class="font-bold text-slate-800">958,903.14 ฿</span>
+            </div>
+            <div class="flex gap-2 pt-2">
+              <button onclick="exportCSV()" class="flex-1 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium text-xs transition">
+                ส่งออก CSV
+              </button>
+              <button onclick="clearLocalData()" class="flex-1 py-2 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-medium text-xs transition">
+                รีเซ็ตข้อมูลในเครื่อง
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- History Table -->
+    <section class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
+      <h2 class="text-base font-bold text-slate-900 mb-3">ประวัติการบันทึกล่าสุด (ในเบราว์เซอร์นี้)</h2>
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm text-left">
+          <thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
+            <tr>
+              <th class="py-2.5 px-3">วันที่</th>
+              <th class="py-2.5 px-3">แผนการลงทุน</th>
+              <th class="py-2.5 px-3 text-right">จำนวนหน่วย</th>
+              <th class="py-2.5 px-3 text-right">NAV</th>
+              <th class="py-2.5 px-3 text-right">มูลค่ารวม (บาท)</th>
+              <th class="py-2.5 px-3">หมายเหตุ</th>
+            </tr>
+          </thead>
+          <tbody id="historyBody" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- Sync Modal -->
+  <div id="syncModal" class="fixed inset-0 bg-slate-900/50 hidden items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl">
+      <div class="flex justify-between items-center mb-4">
+        <h3 class="text-lg font-bold text-slate-900">ตั้งค่า Google Sheets Sync</h3>
+        <button onclick="closeSyncModal()" class="text-slate-400 hover:text-slate-600 text-xl">&times;</button>
+      </div>
+      <div class="space-y-4 text-sm">
+        <div>
+          <label class="block text-slate-700 font-medium mb-1">Web App URL (จาก Apps Script Deploy)</label>
+          <input type="url" id="cfgUrl" placeholder="https://script.google.com/macros/s/.../exec" class="w-full rounded-lg border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+        <div>
+          <label class="block text-slate-700 font-medium mb-1">SYNC_TOKEN (ถ้าตั้งไว้ในโค้ด Apps Script)</label>
+          <input type="text" id="cfgToken" placeholder="เว้นว่างได้หากไม่ได้ตั้ง" class="w-full rounded-lg border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button onclick="closeSyncModal()" class="px-4 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium">ยกเลิก</button>
+          <button onclick="saveSyncConfig()" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold">บันทึกการตั้งค่า</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const GOAL = 2000000;
+    const BASELINE = [
+      { date: '2026-12-15', displayDate: '15 ธ.ค. 2569', balance: 1041044.13, plan: 'แผนเงินฝากและตราสารหนี้ระยะสั้น', units: 47925.1340, nav: 21.7223, note: '100%' },
+      { date: '2026-12-17', displayDate: '17 ธ.ค. 2569', balance: 1041096.86, plan: 'แผนเงินฝากและตราสารหนี้ระยะสั้น', units: 47925.1340, nav: 21.7234, note: '100%' }
+    ];
+
+    let records = JSON.parse(localStorage.getItem('gpf_records') || 'null') || BASELINE;
+    let syncCfg = JSON.parse(localStorage.getItem('gpf_sync_cfg') || '{"url":"","token":""}');
+    let goalChart = null;
+
+    function fmt(num, dec = 2) {
+      return Number(num || 0).toLocaleString('th-TH', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+    }
+
+    function toThaiDate(iso) {
+      const m = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+      const d = new Date(iso);
+      if (isNaN(d.getTime())) return iso;
+      return `${d.getDate()} ${m[d.getMonth()]} ${d.getFullYear() + 543}`;
+    }
+
+    function render() {
+      records.sort((a, b) => a.date.localeCompare(b.date));
+      const latest = records[records.length - 1];
+      const prev = records.length > 1 ? records[records.length - 2] : latest;
+      const diff = latest.balance - prev.balance;
+      const pct = Math.min((latest.balance / GOAL) * 100, 100);
+      const remain = Math.max(GOAL - latest.balance, 0);
+
+      document.getElementById('headerDate').textContent = latest.displayDate || toThaiDate(latest.date);
+      document.getElementById('kpiDate').textContent = latest.displayDate || toThaiDate(latest.date);
+      document.getElementById('kpiBalance').textContent = fmt(latest.balance);
+      document.getElementById('kpiDiff').textContent = (diff >= 0 ? '+' : '') + fmt(diff);
+      document.getElementById('kpiDiff').className = 'text-2xl font-bold ' + (diff >= 0 ? 'text-emerald-600' : 'text-rose-600');
+      document.getElementById('kpiNav').textContent = fmt(latest.nav, 4);
+      document.getElementById('kpiUnits').textContent = fmt(latest.units, 4);
+      document.getElementById('kpiPlan').textContent = latest.plan;
+      document.getElementById('kpiNote').textContent = latest.note || '100%';
+      document.getElementById('kpiGoalPct').textContent = fmt(pct, 2) + '%';
+      document.getElementById('kpiGoalRemain').textContent = fmt(remain, 0);
+      document.getElementById('boxSaved').textContent = fmt(latest.balance) + ' ฿';
+      document.getElementById('boxRemain').textContent = fmt(remain) + ' ฿';
+
+      const tbody = document.getElementById('historyBody');
+      tbody.innerHTML = [...records].reverse().map(r => `
+        <tr class="hover:bg-slate-50">
+          <td class="py-2.5 px-3 font-medium">${r.displayDate || toThaiDate(r.date)}</td>
+          <td class="py-2.5 px-3">${r.plan}</td>
+          <td class="py-2.5 px-3 text-right">${fmt(r.units, 4)}</td>
+          <td class="py-2.5 px-3 text-right">${fmt(r.nav, 4)}</td>
+          <td class="py-2.5 px-3 text-right font-semibold text-emerald-700">${fmt(r.balance)}</td>
+          <td class="py-2.5 px-3 text-slate-500">${r.note || '-'}</td>
+        </tr>
+      `).join('');
+
+      document.getElementById('syncDot').className = 'w-2.5 h-2.5 rounded-full ' + (syncCfg.url ? 'bg-emerald-400' : 'bg-amber-400');
+
+      const ctx = document.getElementById('goalChart').getContext('2d');
+      if (goalChart) goalChart.destroy();
+      goalChart = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+          labels: ['สะสมแล้ว', 'ส่วนที่เหลือ'],
+          datasets: [{
+            data: [latest.balance, remain],
+            backgroundColor: ['#10b981', '#e2e8f0'],
+            borderWidth: 0
+          }]
+        },
+        options: {
+          cutout: '75%',
+          plugins: { legend: { display: false } }
+        }
+      });
+    }
+
+    function openSyncModal() {
+      document.getElementById('cfgUrl').value = syncCfg.url || '';
+      document.getElementById('cfgToken').value = syncCfg.token || '';
+      document.getElementById('syncModal').classList.remove('hidden');
+      document.getElementById('syncModal').classList.add('flex');
+    }
+
+    function closeSyncModal() {
+      document.getElementById('syncModal').classList.add('hidden');
+      document.getElementById('syncModal').classList.remove('flex');
+    }
+
+    function saveSyncConfig() {
+      syncCfg = {
+        url: document.getElementById('cfgUrl').value.trim(),
+        token: document.getElementById('cfgToken').value.trim()
+      };
+      localStorage.setItem('gpf_sync_cfg', JSON.stringify(syncCfg));
+      closeSyncModal();
+      render();
+      setStatus('บันทึกการตั้งค่า Sync เรียบร้อยแล้ว');
+    }
+
+    function setStatus(msg, isError = false) {
+      const el = document.getElementById('statusMsg');
+      el.textContent = msg;
+      el.className = 'mt-3 text-xs ' + (isError ? 'text-rose-600' : 'text-emerald-700');
+    }
+
+    async function saveEntry(e) {
+      e.preventDefault();
+      const rec = {
+        date: document.getElementById('inDate').value,
+        displayDate: toThaiDate(document.getElementById('inDate').value),
+        balance: Number(document.getElementById('inBalance').value),
+        plan: document.getElementById('inPlan').value,
+        units: Number(document.getElementById('inUnits').value || 0),
+        nav: Number(document.getElementById('inNav').value || 0),
+        note: document.getElementById('inNote').value.trim() || '100%'
+      };
+
+      const idx = records.findIndex(r => r.date === rec.date);
+      if (idx >= 0) records[idx] = rec; else records.push(rec);
+      localStorage.setItem('gpf_records', JSON.stringify(records));
+      render();
+
+      if (!syncCfg.url) {
+        setStatus('บันทึกในเครื่องแล้ว (ยังไม่ได้ใส่ Web App URL ในเมนูตั้งค่า Sync)');
+        return;
+      }
+
+      setStatus('กำลังส่งข้อมูลเข้า Google Sheets...');
+      try {
+        await fetch(syncCfg.url, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ ...rec, token: syncCfg.token })
+        });
+        setStatus('ส่งข้อมูลไปยัง Google Sheets เรียบร้อยแล้ว กด "ดึงข้อมูลล่าสุด" เพื่อตรวจสอบได้ครับ');
+      } catch (err) {
+        setStatus('บันทึกในเครื่องแล้ว แต่ส่งเข้าชีตไม่สำเร็จ: ' + err.message, true);
+      }
+    }
+
+    async function pullFromSheet() {
+      if (!syncCfg.url) {
+        openSyncModal();
+        return;
+      }
+      setStatus('กำลังดึงข้อมูลจาก Google Sheets...');
+      try {
+        const sep = syncCfg.url.includes('?') ? '&' : '?';
+        const url = syncCfg.token ? `${syncCfg.url}${sep}token=${encodeURIComponent(syncCfg.token)}` : syncCfg.url;
+        const res = await fetch(url);
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || 'ดึงข้อมูลไม่สำเร็จ');
+        if (data.summary && data.summary.latestBalance) {
+          const d = (data.quickEntry && data.quickEntry.date) ? String(data.quickEntry.date).slice(0, 10) : new Date().toISOString().slice(0, 10);
+          setStatus(`ซิงค์สำเร็จ! ยอดล่าสุดในชีต: ${fmt(data.summary.latestBalance)} บาท`);
+        } else {
+          setStatus('เชื่อมต่อกับ Google Sheets สำเร็จแล้ว');
+        }
+      } catch (err) {
+        setStatus('ไม่สามารถดึงข้อมูลได้: ' + err.message, true);
+      }
+    }
+
+    function exportCSV() {
+      const header = 'วันที่,แผนการลงทุน,จำนวนหน่วย,NAV,มูลค่ารวม,หมายเหตุ\n';
+      const rows = records.map(r => `${r.date},"${r.plan}",${r.units},${r.nav},${r.balance},"${r.note}"`).join('\n');
+      const blob = new Blob(['\uFEFF' + header + rows], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'gpf_portfolio.csv';
+      a.click();
+    }
+
+    function clearLocalData() {
+      if (!confirm('ต้องการรีเซ็ตข้อมูลในเบราว์เซอร์กลับเป็นค่าเริ่มต้น (17 ธ.ค. 2569) หรือไม่?')) return;
+      localStorage.removeItem('gpf_records');
+      records = [...BASELINE];
+      render();
+      setStatus('รีเซ็ตข้อมูลในเครื่องเรียบร้อยแล้ว');
+    }
+
+    document.getElementById('inDate').value = '2026-12-17';
+    render();
+  </script>
+</body>
+</html>
